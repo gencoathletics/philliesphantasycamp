@@ -12,6 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - run: pip install openpyxl
       - run: python3 tools/update_2027.py
       - name: Save results and republish the site
         env:
