@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Box Score Converter</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px; max-width: 760px; }
+    h1 { color: #b30000; }
+    label { display: block; font-weight: bold; margin: 18px 0 6px; }
+    button { margin-top: 20px; padding: 10px 18px; font-size: 16px; background: #8b0000; color: #fff; border: 0; cursor: pointer; }
+    li { margin: 4px 0; }
+    .error { color: #b30000; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <h1>Box Score Converter</h1>
+  <p>Turns GameChanger box score PDFs into rows in the stats workbook. Your files stay on this computer.</p>
+
+  <label for="book">1. Your latest PPC_Stats_2027.xlsx</label>
+  <input type="file" id="book" accept=".xlsx">
+  <div>First time only: <a href="data/2027/PPC_Stats_2027.xlsx" download>download the starting workbook</a>.</div>
+
+  <label for="pdfs">2. Game PDFs (select as many as you like)</label>
+  <input type="file" id="pdfs" accept=".pdf" multiple>
+
+  <button id="go">Fill in the workbook</button>
+  <div id="out"></div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+  <script src="js/boxscore.js"></script>
+  <script>
+    pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    const out = document.getElementById("out");
+    const add = (tag, text, parent = out, cls = "") => {
+      const el = document.createElement(tag);
+      el.textContent = text;
+      el.className = cls;
+      return parent.appendChild(el);
+    };
+
+    document.getElementById("go").addEventListener("click", async () => {
+      out.textContent = "";
+      const bookFile = document.getElementById("book").files[0];
+      const pdfs = [...document.getElementById("pdfs").files];
+      if (!bookFile || !pdfs.length) return add("p", "Choose the workbook and at least one PDF.", out, "error");
+
+      const games = [];
+      for (const file of pdfs) {
+        try {
+          const data = new Uint8Array(await file.arrayBuffer());
+          games.push(BoxScore.parseGame(await BoxScore.readLines(pdfjsLib, data)));
+        } catch (e) {
+          add("p", `${file.name} was NOT added: ${e.message}`, out, "error");
+        }
+      }
+      if (!games.length) return;
+
+      try {
+        const book = new ExcelJS.Workbook();
+        await book.xlsx.load(await bookFile.arrayBuffer());
+        const report = BoxScore.addGames(book, games);
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(new Blob([await book.xlsx.writeBuffer()]));
+        link.download = "PPC_Stats_2027.xlsx";
+        link.textContent = "Download the filled workbook";
+        add("p", "").appendChild(link);
+        link.click();
+        report.forEach(g => {
+          add("h3", `${g.score} (${g.players} player rows)`);
+          if (!g.notes.length) return add("p", "All checks passed.");
+          add("p", "Check these:");
+          const ul = add("ul", "");
+          g.notes.forEach(n => add("li", n, ul));
+        });
+      } catch (e) {
+        add("p", `The workbook could not be filled: ${e.message}`, out, "error");
+      }
+    });
+  </script>
+</body>
+</html>

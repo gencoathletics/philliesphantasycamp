@@ -55,7 +55,10 @@ document.addEventListener("DOMContentLoaded", function () {
 
         const div = document.getElementById("matchups");
 
-        if (gillick.length !== 6 || owens.length !== 6) {
+        const fivePlayed = [...gillick, ...owens].every(
+            t => Number(t.W) + Number(t.L) + Number(t.T) === 5);
+
+        if (gillick.length !== 6 || owens.length !== 6 || !fivePlayed) {
             return;
         }
 
